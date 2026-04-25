@@ -1,0 +1,436 @@
+const {
+  Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell,
+  AlignmentType, HeadingLevel, LevelFormat, BorderStyle, WidthType,
+  ShadingType, VerticalAlign, PageBreak
+} = require('docx');
+const fs = require('fs');
+
+const GOLD = "8B6914"; const LGOLD = "C9972A"; const GOLDBG = "FDF6E3";
+const CREAM = "FFFDF7"; const GREY = "F7F7F7";
+const RED = "8B1A1A"; const REDBG = "FDF3F3";
+const GREEN = "2D6A2D"; const GREENBG = "F3FAF3";
+const BLUE = "1A4A6B"; const BLUEBG = "F0F5FA";
+const DARK = "1A1A1A"; const MID = "444444"; const SOFT = "777777";
+const WHITE = "FFFFFF";
+
+const b1={style:BorderStyle.SINGLE,size:1,color:"E0D8C8"};
+const borders={top:b1,bottom:b1,left:b1,right:b1};
+const nb={style:BorderStyle.NONE,size:0,color:"FFFFFF"};
+const nob={top:nb,bottom:nb,left:nb,right:nb};
+
+function h1(t){return new Paragraph({heading:HeadingLevel.HEADING_1,spacing:{before:500,after:120},border:{bottom:{style:BorderStyle.SINGLE,size:10,color:GOLD,space:6}},children:[new TextRun({text:t,bold:true,size:34,font:"Arial",color:DARK})]})}
+function h2(t){return new Paragraph({heading:HeadingLevel.HEADING_2,spacing:{before:300,after:80},children:[new TextRun({text:t,bold:true,size:26,font:"Arial",color:GOLD})]})}
+function h3(t){return new Paragraph({spacing:{before:220,after:60},children:[new TextRun({text:t,bold:true,size:22,font:"Arial",color:MID})]})}
+function body(t,bold=false,color=MID){return new Paragraph({spacing:{before:50,after:60},children:[new TextRun({text:t,size:20,font:"Arial",color,bold})]})}
+function bullet(t,sub=false){
+  const ref=sub?"b2":"b1";
+  const ch=typeof t==="string"?[new TextRun({text:t,size:20,font:"Arial",color:MID})]:t.map(([txt,o])=>new TextRun({text:txt,size:20,font:"Arial",color:MID,...o}));
+  return new Paragraph({numbering:{reference:ref,level:0},spacing:{before:40,after:40},children:ch});
+}
+function sp(n=1){return new Paragraph({spacing:{before:60*n,after:0},children:[new TextRun("")]})}
+function pb(){return new Paragraph({children:[new PageBreak()]})}
+
+function box(title,text,fill=GOLDBG,bc=GOLD,tc=GOLD){
+  const rows=[];
+  if(title) rows.push(new TableRow({children:[new TableCell({
+    borders:{top:b1,bottom:nb,left:{style:BorderStyle.THICK,size:16,color:bc},right:nb},
+    width:{size:9260,type:WidthType.DXA},shading:{fill,type:ShadingType.CLEAR},
+    margins:{top:80,bottom:40,left:200,right:160},
+    children:[new Paragraph({spacing:{before:0,after:0},children:[new TextRun({text:title,bold:true,size:20,font:"Arial",color:tc})]})]
+  })]}));
+  rows.push(new TableRow({children:[new TableCell({
+    borders:{top:title?nb:b1,bottom:b1,left:{style:BorderStyle.THICK,size:16,color:bc},right:nb},
+    width:{size:9260,type:WidthType.DXA},shading:{fill,type:ShadingType.CLEAR},
+    margins:{top:title?40:80,bottom:100,left:200,right:160},
+    children:[new Paragraph({spacing:{before:0,after:0},children:[new TextRun({text,size:20,font:"Arial",color:"333333"})]})]
+  })]}));
+  return new Table({width:{size:9260,type:WidthType.DXA},columnWidths:[9260],rows});
+}
+
+function qbox(q,a,bc=GOLD,fill=GOLDBG){
+  return new Table({width:{size:9260,type:WidthType.DXA},columnWidths:[9260],rows:[
+    new TableRow({children:[new TableCell({
+      borders:{top:b1,bottom:nb,left:{style:BorderStyle.THICK,size:14,color:bc},right:nb},
+      width:{size:9260,type:WidthType.DXA},shading:{fill,type:ShadingType.CLEAR},
+      margins:{top:80,bottom:40,left:180,right:160},
+      children:[new Paragraph({spacing:{before:0,after:0},children:[new TextRun({text:`❓  ${q}`,bold:true,size:20,font:"Arial",color:bc})]})]
+    })]}),
+    new TableRow({children:[new TableCell({
+      borders:{top:nb,bottom:b1,left:{style:BorderStyle.THICK,size:14,color:bc},right:nb},
+      width:{size:9260,type:WidthType.DXA},shading:{fill,type:ShadingType.CLEAR},
+      margins:{top:40,bottom:100,left:180,right:160},
+      children:[new Paragraph({spacing:{before:0,after:0},children:[
+        new TextRun({text:"→  ",bold:true,size:20,font:"Arial",color:bc}),
+        new TextRun({text:a,size:20,font:"Arial",color:MID})
+      ]})]
+    })]}),
+  ]});
+}
+
+function starCard(n,comp,s,t,a,r,l,kw){
+  return new Table({width:{size:9260,type:WidthType.DXA},columnWidths:[9260],rows:[
+    new TableRow({children:[new TableCell({
+      borders:{top:b1,bottom:nb,left:{style:BorderStyle.THICK,size:20,color:GOLD},right:nb},
+      width:{size:9260,type:WidthType.DXA},shading:{fill:GOLDBG,type:ShadingType.CLEAR},
+      margins:{top:100,bottom:60,left:200,right:160},
+      children:[new Paragraph({spacing:{before:0,after:0},children:[
+        new TextRun({text:`Histoire ${n} — `,bold:true,size:22,font:"Arial",color:GOLD}),
+        new TextRun({text:comp,bold:true,size:22,font:"Arial",color:DARK})
+      ]})]
+    })]}),
+    new TableRow({children:[new TableCell({
+      borders:{top:nb,bottom:b1,left:{style:BorderStyle.THICK,size:20,color:GOLD},right:nb},
+      width:{size:9260,type:WidthType.DXA},shading:{fill:GOLDBG,type:ShadingType.CLEAR},
+      margins:{top:60,bottom:100,left:200,right:160},
+      children:[
+        new Paragraph({spacing:{before:0,after:48},children:[new TextRun({text:"S — Situation : ",bold:true,size:20,font:"Arial",color:GOLD}),new TextRun({text:s,size:20,font:"Arial",color:MID})]}),
+        new Paragraph({spacing:{before:0,after:48},children:[new TextRun({text:"T — Tâche : ",bold:true,size:20,font:"Arial",color:GOLD}),new TextRun({text:t,size:20,font:"Arial",color:MID})]}),
+        new Paragraph({spacing:{before:0,after:48},children:[new TextRun({text:"A — Action : ",bold:true,size:20,font:"Arial",color:GOLD}),new TextRun({text:a,size:20,font:"Arial",color:MID})]}),
+        new Paragraph({spacing:{before:0,after:48},children:[new TextRun({text:"R — Résultat : ",bold:true,size:20,font:"Arial",color:GOLD}),new TextRun({text:r,size:20,font:"Arial",color:MID})]}),
+        new Paragraph({spacing:{before:0,after:48},children:[new TextRun({text:"Lien avec le poste : ",bold:true,size:20,font:"Arial",color:GOLD}),new TextRun({text:l,size:20,font:"Arial",color:MID})]}),
+        new Paragraph({spacing:{before:0,after:0},children:[new TextRun({text:"Mots-clés : ",bold:true,size:20,font:"Arial",color:SOFT}),new TextRun({text:kw,size:20,font:"Arial",color:SOFT,italics:true})]})
+      ]
+    })]}),
+  ]});
+}
+
+function tbl(headers,rows,widths){
+  const total=widths.reduce((a,b)=>a+b,0);
+  const hr=new TableRow({tableHeader:true,children:headers.map((h,i)=>new TableCell({
+    borders,width:{size:widths[i],type:WidthType.DXA},
+    shading:{fill:GOLD,type:ShadingType.CLEAR},
+    margins:{top:80,bottom:80,left:120,right:100},
+    children:[new Paragraph({alignment:AlignmentType.CENTER,spacing:{before:0,after:0},children:[new TextRun({text:h,bold:true,size:18,font:"Arial",color:WHITE})]})]
+  }))});
+  const dr=rows.map((row,ri)=>new TableRow({children:row.map((cell,ci)=>new TableCell({
+    borders,width:{size:widths[ci],type:WidthType.DXA},
+    shading:{fill:ri%2===0?WHITE:CREAM,type:ShadingType.CLEAR},
+    margins:{top:70,bottom:70,left:120,right:100},
+    children:[new Paragraph({spacing:{before:0,after:0},children:[new TextRun({text:cell,size:18,font:"Arial",color:MID})]})]
+  }))}));
+  return new Table({width:{size:total,type:WidthType.DXA},columnWidths:widths,rows:[hr,...dr]});
+}
+
+// Colored section divider
+function divider(label, color=GOLD, bg=GOLDBG){
+  return new Table({width:{size:9260,type:WidthType.DXA},columnWidths:[9260],rows:[new TableRow({children:[new TableCell({
+    borders:nob,width:{size:9260,type:WidthType.DXA},
+    shading:{fill:bg,type:ShadingType.CLEAR},
+    margins:{top:80,bottom:80,left:200,right:160},
+    children:[new Paragraph({spacing:{before:0,after:0},children:[new TextRun({text:label,bold:true,size:20,font:"Arial",color})]})]
+  })]})]});
+}
+
+const doc = new Document({
+  numbering:{config:[
+    {reference:"b1",levels:[{level:0,format:LevelFormat.BULLET,text:"•",alignment:AlignmentType.LEFT,style:{paragraph:{indent:{left:720,hanging:360}}}}]},
+    {reference:"b2",levels:[{level:0,format:LevelFormat.BULLET,text:"–",alignment:AlignmentType.LEFT,style:{paragraph:{indent:{left:1080,hanging:360}}}}]},
+    {reference:"nums",levels:[{level:0,format:LevelFormat.DECIMAL,text:"%1.",alignment:AlignmentType.LEFT,style:{paragraph:{indent:{left:720,hanging:360}}}}]},
+  ]},
+  styles:{
+    default:{document:{run:{font:"Arial",size:20}}},
+    paragraphStyles:[
+      {id:"Heading1",name:"Heading 1",basedOn:"Normal",next:"Normal",quickFormat:true,run:{size:34,bold:true,font:"Arial",color:DARK},paragraph:{spacing:{before:500,after:120},outlineLevel:0}},
+      {id:"Heading2",name:"Heading 2",basedOn:"Normal",next:"Normal",quickFormat:true,run:{size:26,bold:true,font:"Arial",color:GOLD},paragraph:{spacing:{before:300,after:80},outlineLevel:1}},
+    ]
+  },
+  sections:[{properties:{page:{size:{width:11906,height:16838},margin:{top:1000,right:1000,bottom:1000,left:1000}}},children:[
+
+    // PAGE TITRE
+    sp(2),
+    new Paragraph({alignment:AlignmentType.CENTER,spacing:{before:0,after:60},children:[new TextRun({text:"GUIDE D'ENTRETIEN PERSONNALISÉ",size:22,font:"Arial",color:SOFT,allCaps:true})]}),
+    new Paragraph({alignment:AlignmentType.CENTER,spacing:{before:0,after:30},children:[new TextRun({text:"GUERLAIN",size:60,bold:true,font:"Arial",color:GOLD})]}),
+    new Paragraph({alignment:AlignmentType.CENTER,spacing:{before:0,after:80},children:[new TextRun({text:"Stage Brand Animation — Festivals / Promo & Gifting",size:26,font:"Arial",color:MID,italics:true})]}),
+    sp(),
+    new Table({width:{size:6800,type:WidthType.DXA},columnWidths:[2400,4400],rows:[
+      ["Candidat","Lyo (Liyi Gao) · Audencia Business School · PGE M2"],
+      ["Spécialisation","Marketing Opérationnel & E-commerce"],
+      ["Langues","Chinois natif · Français courant · Anglais courant"],
+      ["Poste","Stage Brand Animation — Festivals / Promo & Gifting"],
+      ["Maison","Guerlain — LVMH Parfums & Cosmétiques"],
+      ["Lieu","La Samaritaine, Paris 1er · Juillet 2026"],
+      ["Réf.","GUER05138"],
+    ].map((row)=>new TableRow({children:row.map((cell,ci)=>new TableCell({
+      borders:{top:nb,bottom:{style:BorderStyle.SINGLE,size:1,color:"EEEEEE"},left:nb,right:nb},
+      width:{size:ci===0?2400:4400,type:WidthType.DXA},
+      shading:{fill:ci===0?GOLDBG:WHITE,type:ShadingType.CLEAR},
+      margins:{top:80,bottom:80,left:120,right:100},
+      children:[new Paragraph({spacing:{before:0,after:0},children:[new TextRun({text:cell,size:20,font:"Arial",bold:ci===0,color:ci===0?GOLD:MID})]})]
+    }))}))
+    }),
+    sp(2),
+    new Paragraph({alignment:AlignmentType.CENTER,border:{top:{style:BorderStyle.SINGLE,size:6,color:GOLD,space:10}},spacing:{before:200,after:0},children:[new TextRun({text:"Entraîne chaque réponse à voix haute — pas de script, seulement les mots-clés.",size:19,font:"Arial",color:SOFT,italics:true})]}),
+    pb(),
+
+    // ===== P0 — ENTREPRISE =====
+    h1("PARTIE 0 — Comprendre la Maison et le poste"),
+    h2("A. Le 4ème axe Brand Animation — ce que c'est vraiment"),
+    body("Première clarification : \"brand animation\" ne veut pas dire animation vidéo ou motion design. Ça veut dire animer la marque — lui donner vie, créer de l'événement, maintenir la désirabilité."),
+    sp(),
+    box("Le 4ème axe en une phrase",
+      "Les 3 premiers axes de Guerlain sont les lignes produits : Parfums, Soin (Abeille Royale), Maquillage (Terracotta). Le 4ème axe Brand Animation existe pour répondre à un problème réel : comment est-ce qu'on génère du trafic et du CA entre deux lancements ? Ce n'est pas une fonction support — c'est une direction stratégique à part entière, créée parce que Guerlain a décidé de ne pas dépendre uniquement des nouveautés produits."),
+    sp(),
+    body("Les 3 sous-axes (\"tri-axes\" dans la JD) :", true),
+    tbl(["Sous-axe","Ce que c'est concrètement","Ce que tu ferais dessus"],
+      [
+        ["Festivals","Grandes animations thématiques internationales — chaque festival est calé sur un temps fort culturel et déployé par marché avec une adaptation locale","Réflexion créative, moodboards, brief créatif, coordination avec la DA, le digital et le merchandising"],
+        ["Promo & Gifting","Coffrets cadeaux, GWP (Gift With Purchase), sets saisonniers — c'est 40%+ du CA en fin d'année","Suivi développement packaging du brief jusqu'à la validation des premières pièces de production"],
+        ["Retailtainment","Animation en boutique, expérience sensorielle en point de vente pour créer du trafic et de l'émotion","Préparation des supports de présentation, outils de mise en scène en boutique"],
+      ],[2200,3760,3300]),
+    sp(),
+    h2("B. Les campagnes et festivals Guerlain à connaître"),
+    body("Guerlain anime la marque toute l'année. Voici les temps forts réels — à connaître dans cet ordre d'importance pour le poste.", false),
+    sp(),
+    divider("🗓  Le calendrier des festivals annuels de Guerlain", GOLD, GOLDBG),
+    sp(),
+    tbl(["Festival / Temps fort","Période","Ce que Guerlain fait — exemples concrets récents"],
+      [
+        ["Noël — \"Art of Gifting\"","Oct–Déc","Le moment no.1 du CA gifting. Noël 2025 : \"Le Conte des Merveilles\" — collab avec la paper artist Orly Cerise (origami). 25ème édition des coffrets. Coffrets Shalimar, Mon Guerlain, Aqua Allegoria Forte. Prix 100-180€. Calendrier de l'Avent."],
+        ["Fête des Mères","Mai","Coffrets dédiés par ligne — Mon Guerlain Fête des Mères 2025, Aqua Allegoria Forte Florabloom + collab illustratrice Laura Gulshani. Packaging écoconçu (économie circulaire)."],
+        ["Muguet Millésime","1er mai","Festival annuel depuis plus de 110 ans. Édition limitée et numérotée du Flacon aux Abeilles. 2025 : collab avec créateur d'images Yann Philippe + IA pour le bijou. Vendu exclusivement en boutique Guerlain et guerlain.com."],
+        ["Saint-Valentin","Fév.","Coffrets couple, éditions teinte Rouge G, GWP sur achats. Activation boutique."],
+        ["Terracotta — Été","Juin–Août","Festival saisonnier autour de la gamme bronzante iconique. Editions limitées (ex : Golden Dunes, collab artisans Aït Manos pour le zellige). Aqua Allegoria = bestseller été."],
+        ["Aqua Allegoria — Printemps","Mars–Avril","Collection de 12 parfums à 90-95% ingrédients naturels. Campagne écoconçue Yann Arthus-Bertrand \"Le monde est notre jardin\". Flacons rechargeables. Positionnement durabilité fort."],
+        ["Chinese New Year","Janv.–Fév.","Festival annuel sur le marché asiatique. Flacon aux Abeilles en édition collector avec bijou artisanal — Serpent 2025 (2 100 pièces, 49 cristaux Swarovski, or 24 carats). Chaque année un animal du zodiaque."],
+      ],[1700,1200,6360]),
+    sp(),
+    box("Ce que tu retiens pour l'entretien",
+      "Si on te demande ta campagne Guerlain préférée : tu peux citer Le Conte des Merveilles (Noël 2025, collab paper art) parce que c'est l'exemple parfait d'un festival qui renforce la désirabilité sans lancement produit. Ou Aqua Allegoria parce que c'est le seul cas où une campagne parfum a été écoconçue de bout en bout — et ça dit quelque chose sur les valeurs de la Maison.",
+      GREENBG, GREEN, GREEN),
+    sp(),
+    h2("C. L'actualité récente à citer"),
+    bullet([["LVMH Parfums & Cosmétiques +4% en 2024 à 8,4 Mds€ : ",{bold:true}],["Guerlain contribue positivement, portée par la haute parfumerie L'Art & La Matière (Néroli Plein Sud) et Florabloom (Aqua Allegoria). Le Rouge G a été relancé en 2024."]]),
+    bullet([["Collab Guerlain × Pucci (2024) : ",{bold:true}],["collection maquillage audacieuse — exemple typique des collaborations créatives que fait le Brand Animation."]]),
+    bullet([["JO Paris 2024 : ",{bold:true}],["LVMH a orchestré une \"Olympiade culturelle\" avec Guerlain, Dior et La Samaritaine — ton futur lieu de travail."]]),
+    bullet([["Travel Retail : ",{bold:true}],["axe de développement fort — Guerlain vise 150 boutiques Guerlain Parfumeur à horizon 2025, avec des pop-ups dans les aéroports."]]),
+    pb(),
+
+    // ===== P1 — BENCHMARK DOUBLE =====
+    h1("PARTIE 1 — Benchmark concurrents (double lecture)"),
+    body("Deux façons de situer Guerlain selon l'angle de la question — apprends les deux.", false),
+    sp(),
+    h2("A. Benchmark Brand Animation — qui fait quoi sur les festivals et le gifting"),
+    body("À utiliser quand on te demande : \"Vous avez regardé ce que font les concurrents ? Qu'est-ce que vous observez ?\""),
+    sp(),
+    tbl(["Concurrent","Ce qu'ils font bien en Brand Animation","Ce que Guerlain fait différemment"],
+      [
+        ["Parfums Christian Dior","Festivals tri-axes très structurés (Holiday, Fête des Mères). Budgets importants. Activation globale cohérente. J'adore + Rihanna = machine marketing.","Guerlain est plus artisanal dans ses festivals — chaque édition limitée a une histoire de craft (bijoutier, paper artist). Dior est plus grand et plus homogène, Guerlain plus singulier."],
+        ["Chanel","Packaging coffrets d'une cohérence visuelle irréprochable. Gifting sobre, intemporel, très reconnaissable.","Guerlain ose plus les collaborations créatives — Orly Cerise, Yann Philippe, artisans joailliers. Chanel reste plus conservateur dans son Brand Animation."],
+        ["Lancôme (L'Oréal Luxe)","Force de frappe distribution massive, GWP très efficaces, très fort en activation digitale. La Vie est Belle = machine à gifting.","Lancôme joue sur le volume et la visibilité. Guerlain joue sur l'exclusivité et le savoir-faire. Ce n'est pas le même niveau de sélectivité distribution."],
+        ["Hermès Parfums","Packaging coffrets d'une excellence rare — chaque boîte est un objet. Désirabilité maximale.","Guerlain a une distribution plus large qu'Hermès mais doit tendre vers ce niveau d'exigence craft sur ses coffrets. C'est l'ambition de l'Art of Gifting."],
+        ["Dior Parfums vs Guerlain","Festival Noël Dior : très spectaculaire, énorme retail immersif en boutique.","L'enjeu pour Guerlain : amplifier le retailtainment en boutique hors Paris — c'est là que Dior est clairement en avance."],
+      ],[2200,3500,3560]),
+    sp(),
+    box("Comment le dire à l'oral (exemple naturel)",
+      "\"Ce que je trouve intéressant chez Guerlain, c'est que même sur un festival comme Noël, chaque pièce a une vraie histoire de fabrication derrière — l'origami avec Orly Cerise, le bijou serpent avec l'atelier Truscelli. Dior fait ça aussi mais à plus grande échelle. Là où je pense que Guerlain a encore de la marge, c'est sur le retailtainment en boutiques hors Paris — l'expérience en boutique n'est pas encore au niveau de ce que Dior fait sur ses pop-ups Holiday.\""),
+    sp(),
+    h2("B. Benchmark positionnement — Guerlain vs marques L'Oréal Luxe"),
+    body("À utiliser si on te demande : \"Vous connaissez nos concurrents ? Comment vous nous positionnez ?\" ou si la question sur L'Oréal Paris revient (\"vous pensez qu'on peut comparer Guerlain et L'Oréal Paris ?\")."),
+    sp(),
+    body("La vraie réponse à avoir en tête d'abord :", true, RED),
+    box("Non — et c'est essentiel à comprendre",
+      "L'Oréal groupe a deux univers différents : L'Oréal Paris (mass market — drugstores, grande surface) et L'Oréal Luxe (Lancôme, YSL, Armani, Valentino — parfumeries sélectives). Guerlain ne concurrence pas L'Oréal Paris. Elle se bat contre Lancôme, YSL Beauté et Armani Beauté — qui sont toutes dans L'Oréal Luxe. La vraie question pour un intervieweur, c'est : \"Pourquoi un consommateur choisirait Guerlain plutôt que Lancôme ou YSL Beauté ?\"",
+      REDBG, RED, RED),
+    sp(),
+    tbl(["Dimension","Guerlain (LVMH)","Lancôme (L'Oréal Luxe)","YSL Beauté (L'Oréal Luxe)","Armani Beauté (L'Oréal Luxe)"],
+      [
+        ["Positionnement","Luxe sélectif — Maison de parfumerie depuis 1828. Histoire artisanale, parfumeur interne en propre (rare).","Luxe premium — la plus distribuée des marques \"luxe\" L'Oréal. La Vie est Belle = best-seller mondial.","Luxe fashion — se nourrit de l'univers mode YSL. Libre, Opium. Cible plus jeune.","Luxe lifestyle — fort sur le makeup (Luminous Silk foundation). Giorgio Armani = sobriété italienne."],
+        ["Distribution","Sélective — boutiques propres, grands magasins, parfumeries premium. Moins de points de vente que Lancôme.","Large — Sephora, grands magasins, travel retail. La plus visible des 4 en GMS parfumerie.","Sephora first, puis grands magasins. Distribution large mais moins que Lancôme.","Sephora, grands magasins. Distribution similaire à YSL."],
+        ["Brand Animation","Festivals avec craft artisanal fort. Flacon aux Abeilles = véhicule d'animation permanent. Art of Gifting = plateforme.","Gifting très efficace (volume). GWP systématique. Activation digitale forte (TikTok, influenceurs).","Festival collaborations mode (défilés YSH). Gifting packaging fashion. Très fort sur le maquillage collector.","Collaborations artistiques (Giorgio Armani lui-même supervise). Coffrets sobres, très épurés."],
+        ["Différence clé","Le seul avec un parfumeur en propre. L'ADN abeille = nature + luxe. Héritage non imitable (1828, Napoléon III).","Force industrielle L'Oréal = investissement massif en RP et média. Mais moins d'histoire propre.","L'univers mode YSL donne une désirabilité lifestyle. Moins d'ancrage artisanal qu'une Maison.","Sobriété et élégance italienne. Moins festif dans le Brand Animation — moins de festivals saisonniers."],
+      ],[1600,2000,1960,1960,1740]),
+    sp(),
+    box("Ce que tu peux dire à l'oral si on pose la question directement",
+      "\"Ce qui différencie Guerlain de Lancôme ou de YSL Beauté, c'est d'abord la question de la légitimité artisanale. Guerlain est l'une des seules Maisons à avoir encore son propre parfumeur en interne — Thierry Wasser — et c'est un atout que Lancôme ou Armani n'ont pas. Sur le Brand Animation, Lancôme est très fort sur le volume et l'activation digitale, mais leurs festivals ont moins d'histoire de fabrication derrière. Ce que Guerlain fait avec le Flacon aux Abeilles — un bijou artisanal différent chaque année, numéroté, fait à la main — c'est quelque chose que Lancôme ne peut pas copier, parce qu'ils n'ont pas ce patrimoine-là.\"",
+      BLUEBG, BLUE, BLUE),
+    pb(),
+
+    // ===== P2 — VOCABULAIRE =====
+    h1("PARTIE 2 — Vocabulaire métier à l'oral"),
+    body("Règle : si tu te relirais en le disant, c'est à retravailler. Chaque phrase doit sortir en conversation naturelle."),
+    sp(),
+    tbl(["Terme","Définition en une phrase","Phrase testée à l'oral"],
+      [
+        ["Brand Animation (axe 4)","Toutes les actions qui font vivre la marque entre deux lancements — festivals, gifting, retailtainment","\"Ce qui m'intéresse dans le 4ème axe, c'est justement ça : créer de la désirabilité sans attendre un lancement.\""],
+        ["Festival (brand animation)","Grande animation thématique internationale calée sur un temps fort culturel ou saisonnier","\"Sur un festival Noël, les briefs commencent 9 mois à l'avance — c'est là que le travail créatif est le plus intense.\""],
+        ["Promo & Gifting","Coffrets et plans promotionnels sur les temps forts commerciaux","\"En gifting, le packaging est autant un produit que le contenu — c'est ce qui fait qu'on offre ou pas.\""],
+        ["Art of Gifting","La plateforme Guerlain autour de l'acte d'offrir — gifting comme geste de luxe à part entière","\"Ce que Guerlain appelle l'Art of Gifting, c'est vraiment l'idée que le coffret est une expérience à lui tout seul — pas juste un emballage.\""],
+        ["GWP","Gift With Purchase — cadeau offert à l'achat pour activer le sell-out en boutique","\"Un bon GWP doit être désirable en lui-même, sinon ça ne tire pas le panier.\""],
+        ["Retailtainment","Expérience immersive en point de vente pour créer du trafic et de l'émotion autour de la marque","\"Le retailtainment, c'est transformer un passage en boutique en moment de marque mémorable.\""],
+        ["360°","Activation simultanée sur tous les points de contact — digital, boutique, RP, social, CRM","\"La difficulté sur un 360, c'est de coordonner des équipes qui ont des timings complètement différents.\""],
+        ["Pige","Veille systématique des actions marketing et communications des concurrents","\"J'ai fait une pige rapide sur les coffrets Noël de Dior et Chanel — les approches sont vraiment différentes.\""],
+        ["Brief pack","Brief adressé aux équipes packaging pour le développement des emballages","\"Sur un festival, le brief pack part souvent 6 à 9 mois avant — c'est le premier verrou créatif.\""],
+        ["KPI sell-out","Indicateur mesuré sur les ventes au consommateur final (vs sell-in = ventes au distributeur)","\"Ce qui m'intéresserait en post-festival, c'est le sell-out par zone — pour voir si l'animation a vraiment tiré le trafic ou juste du stock.\""],
+      ],[1700,3200,4360]),
+    pb(),
+
+    // ===== P3 — CALENDRIER =====
+    h1("PARTIE 3 — Calendrier du stage (juillet 2026 – fin de stage)"),
+    tbl(["Période","Temps fort","Ce qui se passe concrètement sur le poste"],
+      [
+        ["Juillet–août","Été · Aqua Allegoria · Travel Retail","Les briefs Noël sont déjà en cours. En arrivant, tu intègres probablement la phase de développement packagings + coordination prestataires. Aqua Allegoria = moment fort été."],
+        ["Septembre","Rentrée · Fashion Weeks · Prépa Q4","Pige tendances défilés pour la veille créative. Derniers ajustements plans gifting Noël. Moment des présentations stratégiques internes."],
+        ["Octobre","Lancement animations Noël","Validation premières pièces de production. Coordination DA + digital + merchandising. Points de suivi fournisseurs et maquettes finales."],
+        ["Novembre","Black Friday · Déploiement boutiques","Activation boutiques. Monitoring sell-out. Plans promo actifs."],
+        ["Décembre","Pic Noël — temps fort no.1","Analyse performance en temps réel. Préparation bilan sell-out post-festival."],
+        ["Janv. 2027","Chinese New Year · Fête des Mères (prep)","Briefs pour CNY 2027 et Fête des Mères 2027 démarrent pendant ton stage."],
+      ],[1500,2000,5760]),
+    sp(),
+    box("Question intelligente sur le calendrier","\"Quand je commence en juillet — les briefs Noël sont déjà partis ? Sur quelle phase je serais positionné(e) dès les premières semaines — packaging, coordination prestataires, ou encore quelque chose de plus créatif ?\""),
+    pb(),
+
+    // ===== P4 — PITCH =====
+    h1("PARTIE 4 — Ton pitch de présentation (60-70 secondes)"),
+    h2("Structure : ME → DID → YOU → US"),
+    sp(),
+    box("ME — Qui tu es (1 phrase, 8 secondes)","Je suis Lyo, en M2 Marketing Opérationnel et E-commerce à Audencia. J'ai une expérience en gestion de campagnes et en animation de marque — sur des marchés et des codes culturels très différents des marchés occidentaux.",GOLDBG,GOLD,GOLD),
+    sp(),
+    box("DID — Ton expérience la plus parlante (20-25 secondes, avec les chiffres)","Mon expérience la plus proche du poste, c'est chez Wealthfields Lohmann, Brand Assistant sur la marque Walch. J'ai géré des campagnes KOL avec plus de 20 agences en parallèle — 100+ profils analysés, 40 retenus, briefs créatifs, négociation. Et sur l'activation terrain d'un marathon : la nuit J-1, le manager change le slogan. J'ai trouvé une imprimerie ouverte en urgence, contacté le designer, tous les PLV remplacés avant l'ouverture. Résultat : 4,19 millions d'impressions, 41 000€ de ventes directes tracées.",GOLDBG,GOLD,GOLD),
+    sp(),
+    box("YOU — Ce que tu as compris du poste (15 secondes, PAS une liste JD)","Ce que j'ai compris du 4ème axe, c'est que la vraie question c'est : comment on maintient la désirabilité de la Maison entre deux lancements produits ? C'est à la fois stratégique — réfléchir à des festivals qui ont du sens culturellement — et très opérationnel — suivre un projet du brief créatif jusqu'à la validation des premières pièces de production, avec des équipes packaging, digital, merchandising en même temps.",GOLDBG,GOLD,GOLD),
+    sp(),
+    box("US — Pourquoi Guerlain maintenant (15 secondes, avec une référence concrète)","Et Guerlain spécifiquement parce que chaque festival a une vraie histoire derrière — Le Conte des Merveilles avec la paper artist Orly Cerise, le Muguet Millésime avec un bijou créé à partir de l'IA et du savoir-faire artisanal. Ce n'est pas du packaging coloré, c'est du Brand Animation avec un niveau d'exigence craft que je ne trouve pas ailleurs. C'est ça que j'ai envie d'apprendre à construire.",GOLDBG,GOLD,GOLD),
+    sp(),
+    bullet([["Supprimer : ",{bold:true}],["\"envergure\", \"ce périmètre m'attire\", \"je suis rigoureux\", \"challenge\""]]),
+    bullet([["Garder : ",{bold:true}],["\"concrètement\", \"en même temps\", \"c'est exactement ça\""]]),
+    pb(),
+
+    // ===== P5 — STAR =====
+    h1("PARTIE 5 — Tes 3 histoires STAR + 1 bonus"),
+    sp(),
+    starCard("1","Gestion de projet sous pression + adaptabilité",
+      "Chez Wealthfields Lohmann, Brand Assistant sur Walch. Activation terrain du Marathon de Qingdao — PLV, équipe, livestream et dotations à gérer.",
+      "Coordonner l'activation complète : planification flux visiteurs en Excel, rotations équipe, et s'assurer que tous les visuels étaient conformes à la charte.",
+      "La nuit J-1, le manager change le slogan de dernière minute. J'ai trouvé une imprimerie ouverte en urgence, contacté le designer pour la retouche, supervisé la réimpression, fait remplacer tous les PLV avant l'ouverture.",
+      "4,19 millions d'impressions. 41 000€ de ventes directes tracées. Zéro incident visible côté public.",
+      "Ce poste implique de gérer des projets sous pression, avec des deadlines physiques qui ne bougent pas — production packaging, validation pièces. Ce que j'ai appris cette nuit-là, c'est que le réflexe solution prime sur le réflexe escalade.",
+      "J-1 · slogan changé · imprimerie urgence · PLV remplacés · 4,19M impressions"),
+    sp(),
+    starCard("2","Brief créatif + sélection prestataires / KOL",
+      "Chez Wealthfields Lohmann sur Walch. Campagnes KOL avec 20+ agences MCN simultanément.",
+      "Analyser 100+ profils KOL, sélectionner les pertinents, rédiger les briefs créatifs, gérer les retours.",
+      "J'ai construit une grille multicritères : métriques (engagement, reach, cible) + cohérence de marque — parce que les chiffres peuvent être bons et le profil quand même trahir l'image. J'ai écarté des profils techniquement forts pour des raisons de cohérence. Ensuite briefs : specs techniques, ton, éléments de langage, ce qui n'est pas négociable. Négociation prix avec les agences.",
+      "40 KOLs retenus sur 100+. Campagnes cohérentes avec l'image de marque. Apprentissage clé : le jugement éditorial ne se remplace pas par les métriques.",
+      "Sur ce poste, je ferais la même chose avec les prestataires de développement pack ou les agences créa : un brief qui pose l'ambition sans contraindre la réponse, et un garde-fou sur la cohérence de marque.",
+      "100+ profils · grille évaluation · cohérence > métriques · 40 retenus · brief specs + ton"),
+    sp(),
+    starCard("3","Construction de zéro + débrouillardise",
+      "Co-fondateur d'une startup de livraison produits frais pendant le COVID. Zéro budget marketing.",
+      "Créer de la visibilité et des partenariats sans budget.",
+      "Partenariat club français de l'université : affiches A/B (leur logo côté A, startup côté B), sponsoring événements avec fruits frais fournis = visibilité sur place. Sur l'opérationnel : j'ai remplacé le micro-management par un système task-pick (chacun choisit ses missions) + point hebdo uniquement.",
+      "Partenariat établi, visibilité créée sans budget. Équipe plus autonome et plus efficace.",
+      "Sur des projets Brand Animation avec beaucoup de parties prenantes, savoir construire de zéro et coordonner sans perdre la cohérence, c'est exactement ce que ça demande.",
+      "Zéro budget · A/B affiches · sponsoring · task-pick · délégation · point hebdo"),
+    sp(),
+    h2("Histoire Bonus — Défaut"),
+    box("À l'oral","Mon point de progression, c'est le micro-management — la tendance à vouloir vérifier chaque détail quand les enjeux sont forts. J'en ai pris conscience sur la startup : l'équipe se démotivait. Ce que j'ai mis en place : le task-pick + point hebdo uniquement. Résultat : moins de friction, plus de résultats. J'ai appris à faire confiance au travail des autres tant que la direction est claire."),
+    pb(),
+
+    // ===== P6 — QUESTIONS =====
+    h1("PARTIE 6 — Questions d'entretien — les vraies"),
+    h2("A. Questions identifiées dans les face-à-face Guerlain"),
+    sp(),
+    qbox("Présente-toi.","→ Voir Partie 4. Me / Did / You / Us. 60-70 secondes max. Commence par une phrase courte — pas par \"Je m'appelle Lyo, j'ai X ans...\""),
+    sp(),
+    qbox("Parle-moi d'un projet que tu as piloté et comment tu as géré les retards.",
+      "Histoire 1 (Marathon de Qingdao). La question la plus documentée dans les témoignages Guerlain. Insiste sur le moment de tension concret (la nuit J-1) et l'apprentissage : réflexe solution, pas réflexe escalade.",RED,REDBG),
+    sp(),
+    qbox("Qu'avez-vous compris du poste ?",
+      "Le bloc YOU du pitch : créer de la désirabilité entre deux lancements, à la fois stratégique (réflexion créative sur les festivals) et opérationnel (du brief jusqu'à la validation production), avec coordination multi-métiers.",RED,REDBG),
+    sp(),
+    qbox("Vous avez visité une boutique Guerlain ? C'était comment ? Qu'est-ce que vous feriez différemment ?",
+      "À FAIRE avant l'entretien. Visite La Samaritaine. Prépare : 1 observation concrète (ce qui t'a marqué) + 1 amélioration réaliste. Ex : \"La mise en scène de la gamme Terracotta était vraiment belle, mais le GWP en caisse n'était pas valorisé — on pourrait le scénariser davantage.\"",RED,REDBG),
+    sp(),
+    qbox("C'est quoi votre campagne Guerlain préférée ?",
+      "\"Le Conte des Merveilles\" Noël 2025 — parce que c'est l'exemple parfait d'un festival qui renforce la désirabilité sans lancement produit. Une collab avec une paper artist (Orly Cerise), des coffrets qui racontent une histoire. C'est ce que j'entends par Brand Animation de qualité. Ou : Aqua Allegoria — la seule campagne parfum écoconçue de bout en bout, avec Yann Arthus-Bertrand qui avait refusé dans un premier temps. Ça dit quelque chose sur les valeurs de la Maison."),
+    sp(),
+    qbox("Quels sont les concurrents de Guerlain — marque ET par ligne de produits ?",
+      "Global : Dior Parfums (concurrent principal), Chanel Beauté. Dans L'Oréal Luxe : Lancôme (concurrent direct distribution), YSL Beauté (concurrent maquillage/parfums). Par ligne — Soin (Abeille Royale) : La Mer, Dior Prestige, Sisley. Makeup (Terracotta, Rouge G) : Charlotte Tilbury, Nars, YSL."),
+    sp(),
+    qbox("Vous avez des idées d'amélioration sur les campagnes ou events Guerlain ?",
+      "\"Sur le craft artisanal des festivals — Chinese New Year, Muguet — Guerlain est vraiment fort. Ce que je vois comme opportunité, c'est le retailtainment en boutiques hors Paris. Dior crée des expériences Holiday très immersives dans ses boutiques province et travel retail. Et sur l'amplification digitale des éditions limitées, il y a une marge — les coffrets sont beaux mais peu documentés sur les réseaux par rapport à Dior ou Lancôme.\""),
+    sp(),
+    qbox("Donnez-moi une idée rapide de festival pour Guerlain l'année prochaine.",
+      "Structure en 30 secondes. Ex : \"Pour la Fête des Mères 2027, je partirais sur le thème du jardin en fleurs — dans la continuité d'Aqua Allegoria. Coffret Mon Guerlain + Florabloom avec un packaging en papier ensemencé (planter après usage). Activation boutique : atelier de création florale éphémère. KPI : sell-out J+7 sur le coffret et taux de réachat à 30 jours.\"",GREEN,GREENBG),
+    sp(),
+    qbox("Vous pensez que Guerlain c'est comme L'Oréal Paris ?",
+      "\"Non — et c'est essentiel. L'Oréal Paris c'est du mass market. Guerlain concurrence Lancôme et YSL Beauté, qui sont dans L'Oréal Luxe — pas L'Oréal Paris. Et même face à Lancôme, Guerlain est plus sélectif : moins de points de vente, plus de craft artisanal, un parfumeur en propre. Ce que Lancôme fait très bien c'est le volume et l'activation digitale. Ce que Guerlain fait que Lancôme ne peut pas copier, c'est le Flacon aux Abeilles avec un bijou différent chaque année, fait à la main.\"",RED,REDBG),
+    sp(),
+    qbox("Avez-vous des questions ?","→ Voir Partie 8. Toujours 2 questions minimum — jamais \"non ça va merci.\""),
+    pb(),
+
+    // ===== P7 — CAS PRATIQUE =====
+    h1("PARTIE 7 — Cas pratique"),
+    h2("Structure en 5 blocs"),
+    tbl(["Bloc","Ce qu'il faut dire"],
+      [
+        ["1. Reformuler","\"Avant de me lancer — on cherche à maximiser l'image de marque, le CA sell-out, ou les deux ? Sur quel(s) marché(s) ? Quel budget ordre de grandeur ?\""],
+        ["2. Cible","Qui achète ? Qui offre ? Quel moment de vie ? Quel budget ? Ex gifting Noël : acheteur cadeau CSP+, panier 80-200€, cherche quelque chose de beau ET un écrin qu'on garde."],
+        ["3. Leviers","Produits à activer selon le brief · packaging collector · GWP · animation boutique · 360 digital + RP · CRM/emailings VIP"],
+        ["4. Phases (chiffrées)","T-9 mois : brief créatif · T-6 : brief pack · T-3 : brief agences comm · T-1 : déploiement boutiques · J : lancement · J+15 : premier bilan sell-out · J+30 : bilan complet"],
+        ["5. KPIs (toujours finir par là)","CA coffrets vs N-1 · taux nouveaux clients · sell-out boutiques pilotes · part de voix digitale vs Dior/Lancôme · NPS expérience boutique"],
+      ],[2000,7260]),
+    sp(),
+    box("Cas à préparer : Festival Noël 2026 Guerlain",
+      "Objectif : animer le CA décembre hors lancement produit.\nCible : acheteur cadeau 30-55 ans CSP+, panier 80-200€.\nConcept : thème à définir avec la direction artistique (collab artiste à définir). Coffrets Shalimar, Mon Guerlain, Abeille Royale. Packaging collector avec histoire artisanale. GWP sur achat > 100€.\nActivation boutique (La Samaritaine en priorité) : expérience sensorielle + ateliers. 360 : campagne sociale + emailings VIP + activation RP.\nKPIs : CA coffrets vs N-1, taux nouveaux clients, NPS boutique, sell-out J+15."),
+    pb(),
+
+    // ===== P8 — QUESTIONS À POSER =====
+    h1("PARTIE 8 — Questions à poser"),
+    h3("Sur le métier réel"),
+    bullet("\"Dans le quotidien du 4ème axe, c'est quoi le type de blocage qu'on résout le plus souvent — et qui ne figure pas dans la JD ?\""),
+    bullet("\"Les festivals internationaux — est-ce que chaque marché a vraiment une marge d'adaptation créative, ou c'est Paris qui fixe la direction et les marchés déclinent ?\""),
+    sp(),
+    h3("Sur le calendrier"),
+    bullet("\"En arrivant en juillet — les briefs Noël sont déjà partis ? Sur quelle phase je serais positionné(e) dès les premières semaines ?\""),
+    bullet("\"Y a-t-il un festival ou un gifting sur lequel je pourrais encore être sur la phase créative — pas juste le suivi opérationnel ?\""),
+    sp(),
+    h3("Sur le manager et l'équipe"),
+    bullet("\"Comment vous définiriez votre style de management pour quelqu'un qui arrive en stage — autonomie rapide ou montée en compétence progressive ?\""),
+    bullet("\"Qu'est-ce qui distingue un très bon stagiaire Brand Animation d'un stagiaire moyen ?\""),
+    sp(),
+    h3("Sur l'interlocuteur"),
+    bullet("\"Vous-même, dans votre parcours, quel festival ou quel projet vous a le plus appris ou surpris ?\""),
+    pb(),
+
+    // ===== P9 — CHEAT SHEET =====
+    h1("PARTIE 9 — To-do list & cheat sheet"),
+    h2("À faire avant l'entretien"),
+    tbl(["Action","Objectif","Fait ?"],
+      [
+        ["Visite boutique Guerlain La Samaritaine","Observer animation en cours, coffrets, GWP, retailtainment — 2-3 obs. concrètes","☐"],
+        ["Même chose chez Dior (Sephora ou boutique)","Benchmark Brand Animation — différences gifting et scénographie","☐"],
+        ["Instagram @guerlain + @parfumschristiaandior","Voir la différence de ton et de mise en scène entre les deux marques","☐"],
+        ["Préparer une idée de festival (format 30 sec)","Avoir une réponse prête à la question \"donnez-moi une idée de campagne\"","☐"],
+        ["Connaître les 5 produits iconiques par coeur","Shalimar · Mon Guerlain · Abeille Royale · Terracotta · Rouge G — positionnement et cible","☐"],
+        ["Entraîner le pitch à voix haute (chronométré)","60-70 secondes. Si ça sonne lu, recommencer.","☐"],
+      ],[3700,3960,1600]),
+    sp(),
+    h2("Cheat sheet mémorisation rapide"),
+    tbl(["Question","Mots-clés"],
+      [
+        ["Pitch","Lyo Audencia M2 | Walch 20 agences 4,19M 41K€ | 4ème axe = désirabilité hors lancement | Le Conte des Merveilles / Aqua Allegoria"],
+        ["Pourquoi Guerlain ?","Craft artisanal dans chaque festival | Art of Gifting = plateforme | observé en boutique [obs. concrète] | pas transposable ailleurs"],
+        ["Histoire 1 — Urgence","Marathon Qingdao | J-1 slogan changé | imprimerie urgence | PLV remplacés | 4,19M | réflexe solution"],
+        ["Histoire 2 — Brief","100+ profils | cohérence > métriques | 40 retenus | briefs specs + ton | négociation"],
+        ["Histoire 3 — Startup","Zéro budget | A/B affiches | sponsoring | task-pick | délégation"],
+        ["Défaut","micro-management | startup | task-pick | point hebdo | résultat = moins de friction"],
+        ["Concurrents Brand Animation","Dior (craft + scale) · Chanel (cohérence) · Lancôme (volume + digital) · Hermès (packaging excellence)"],
+        ["Guerlain vs Lancôme / L'Oréal Luxe","Artisan parfumeur en propre | distribution plus sélective | Flacon aux Abeilles = véhicule inimitable | Lancôme = volume, Guerlain = singularité"],
+        ["Campaign préférée","Le Conte des Merveilles (Noël 2025, paper art) OU Aqua Allegoria (écoconçue de bout en bout, Yann Arthus-Bertrand)"],
+        ["Cas pratique","Reformuler → cible → leviers → phases T-9 à J+30 → KPIs"],
+      ],[2600,6660]),
+    sp(),
+    h2("Phrases de secours"),
+    box("Si blanc","\"Laissez-moi prendre 5 secondes pour structurer ma réponse.\""),
+    sp(),
+    box("Si gap","\"Je n'ai pas d'expérience directe dans [X], et je ne vais pas prétendre le contraire. Ce que j'ai, c'est un background dans des environnements compétitifs où j'ai construit des outils de zéro, briefé des prestataires et m'adapté vite. C'est exactement ce type d'environnement que j'ai envie d'apprendre — il y a une vraie complexité à comprendre.\""),
+    sp(),
+    box("Sur la comparaison L'Oréal Paris","\"L'Oréal Paris et Guerlain ne jouent pas dans la même catégorie. L'Oréal Paris c'est du mass market. Guerlain se bat contre Lancôme et YSL Beauté, qui sont dans L'Oréal Luxe. Et même là, Guerlain est plus sélectif — c'est le seul avec un parfumeur en propre et un actif patrimonial comme le Flacon aux Abeilles qu'aucune marque L'Oréal ne peut répliquer.\"",REDBG,RED,RED),
+    sp(2),
+    new Paragraph({alignment:AlignmentType.CENTER,border:{top:{style:BorderStyle.SINGLE,size:6,color:GOLD,space:10}},spacing:{before:200,after:0},children:[new TextRun({text:"La boutique est à La Samaritaine — passe-y avant l'entretien.",size:20,font:"Arial",color:SOFT,italics:true})]})
+
+  ]}]
+});
+
+Packer.toBuffer(doc).then(buf=>{fs.writeFileSync("/home/claude/guide_lyo_v3.docx",buf);console.log("OK");});
